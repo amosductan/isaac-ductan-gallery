@@ -33,6 +33,9 @@ body{
 }
 body::after{content:"";position:fixed;inset:0;pointer-events:none;
   background-image:radial-gradient(rgba(255,255,255,.07) 1.2px, transparent 1.3px);background-size:22px 22px;}
+/* 1% of the height you can see: on iPhones plain vh also counts the part hidden behind Safari's toolbars */
+:root{--vh:1vh}
+@supports (height:1dvh){:root{--vh:1dvh}}
 *{box-sizing:border-box}
 button{font-family:inherit;font-weight:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:4px solid var(--lemon);outline-offset:3px}
@@ -150,12 +153,46 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--lemon);outline-
 @keyframes count{0%{transform:scale(2.2);opacity:0}30%{transform:scale(1);opacity:1}100%{transform:scale(.8);opacity:0}}
 
 /* sizes */
-#play{--card:min(80vw, 36vh)}
-#play.duel,#play.robot{--card:min(44vw, 26vh)}
+#play{--card:min(80vw, calc(36*var(--vh)), calc(44.4*var(--vh) - 50px))}
+#play.duel,#play.robot{--card:min(44vw, calc(26*var(--vh)), calc(32.4*var(--vh) - 50px))}
 @media (orientation:landscape){
-  #play.solo{flex-direction:row;--card:min(34vw, 66vh)}
+  #play.solo{flex-direction:row;--card:min(34vw, calc(66*var(--vh)))}
   #play.solo .zone-bot .zone-inner{flex-direction:column-reverse}
-  #play.duel,#play.robot{--card:min(30vw, 26vh)}
+  #play.duel,#play.robot{--card:min(30vw, calc(29*var(--vh)))}
+  /* three cards stacked on a wide screen: names and scores sit beside the cards so nothing is cut off */
+  #play.duel .hud,#play.robot .hud{position:absolute;left:calc(50% + var(--card)/2 + 18px);width:auto}
+}
+@media (orientation:landscape){
+  #play.solo .callout{font-size:min(6vh,3.5vw,64px)}
+}
+@media (orientation:landscape) and (max-height:520px){
+  /* sideways phone: three big cards in a row instead of three tiny ones in a stack */
+  #play.duel,#play.robot{flex-direction:row;--card:min(27vw, calc(62*var(--vh)))}
+  #play.duel .zone,#play.robot .zone{flex:1 1 0;min-width:0}
+  #play.duel .hud,#play.robot .hud{position:static;width:100%;min-width:0}
+  #play.duel .pname,#play.robot .pname{min-width:0}
+  #nameTop,#nameBot{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #play.duel .zone-mid,#play.robot .zone-mid{flex-wrap:wrap;align-content:center;justify-content:space-between;gap:8px 0;padding-inline:6px}
+  #play.duel .zone-mid::after,#play.robot .zone-mid::after{content:"";order:1;flex-basis:100%}
+  #play.duel .side,#play.robot .side{flex-direction:row;width:auto}
+  #play.duel .pile,#play.robot .pile{order:2;margin-inline:auto}
+  #play.duel .callout,#play.robot .callout{font-size:max(16px,2.4vw)}
+  #play.duel .fly-down,#play.robot .fly-down{animation-name:flyr}
+  #play.duel .fly-up,#play.robot .fly-up{animation-name:flyl}
+}
+@keyframes flyr{to{transform:translateX(34vw) scale(.8) rotate(20deg);opacity:0}}
+@keyframes flyl{to{transform:translateX(-34vw) scale(.8) rotate(-20deg);opacity:0}}
+@media (orientation:portrait){
+  /* one card per row: menu, clock and sound go above the pile instead of under it */
+  #play.solo .zone-mid{flex-wrap:wrap;align-content:center;justify-content:space-between;gap:12px 0}
+  #play.solo .zone-mid::after{content:"";order:1;flex-basis:100%}
+  #play.solo .side{flex-direction:row;width:auto}
+  #play.solo .pile{order:2;margin-inline:auto}
+}
+@media (orientation:portrait) and (max-height:600px){
+  /* smallest phones: a slimmer name row leaves room for bigger cards */
+  #play.duel,#play.robot{--card:min(44vw, calc(32.4*var(--vh) - 40px))}
+  #play.duel .hud,#play.robot .hud{font-size:13px}
 }
 #play.solo .zone-top{display:none}
 #play.solo .zone-mid{flex:1.25 1 0}
@@ -495,6 +532,8 @@ function clearTimers(){G.timers.forEach(clearTimeout);G.timers=[];clearTimeout(G
 
 function startGame(mode){
   clearTimers();dealDeck(cfg.n);
+  // leaving mid-turn cancels the timers that tidy these up, so every game starts clean
+  ['freezeTop','freezeBot','veilTop'].forEach(id=>$(id).classList.remove('on'));$('wrapMid').style.visibility='';
   G.mode=mode;G.over=false;G.lock=true;G.elapsed=0;
   G.deck=shuffle([...DECK.keys()]);G.discard=[];G.center=G.deck.pop();
   const p1name=cfg.p1.trim()||'Player 1',p2name=cfg.p2.trim()||'Player 2';
